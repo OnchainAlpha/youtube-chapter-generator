@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Turn timestamped video notes into a clean YouTube chapter list. Sort markers, standardize timecodes, catch duplicate starts and copy the formatted chapters offline."
+    />
+    <title>YouTube chapter generator | Wirebrain</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="model.js"></script>
+    <style>
+      textarea,
+      input[type="text"],
+      input[type="time"],
+      select {
+        background: var(--bg);
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        min-width: 0;
+        max-width: 100%;
+        padding: 9px 12px;
+        height: auto;
+        font: inherit;
+      }
+      textarea,
+      input[type="text"] {
+        width: 100%;
+        cursor: text;
+        margin: 8px 0;
+      }
+      textarea {
+        resize: vertical;
+      }
+      .row,
+      .controls,
+      .choice {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      button {
+        padding: 7px 15px;
+      }
+      button.action {
+        border: 1px solid var(--line);
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      article,
+      .result {
+        overflow-wrap: anywhere;
+      }
+      article .row {
+        margin-bottom: 10px;
+      }
+      body {
+        --accent: #ffa8a8;
+      }
+      textarea {
+        font: 15px/1.8 var(--mono);
+      }
+      #textOut {
+        color: var(--accent);
+      }
+      article .row {
+        min-height: 40px;
+      }
+      #copy {
+        padding-inline: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="https://wirebrain.onchainbureau.com/">
+          <svg
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            width="32"
+            height="32"
+          >
+            <rect width="16" height="16" fill="#07090B" />
+            <path
+              fill="#F3F2ED"
+              d="M8,2L10.25,2C11.955,2 13,3.045 13,4.75L13,6.25L11.75,7.5L14,9L14,11.25C14,12.955 12.955,14 11.25,14L8,14ZM4.75,2L6,2L6,14L4.75,14C3.045,14 2,12.955 2,11.25L2,4.75C2,3.045 3.045,2 4.75,2Z"
+            />
+          </svg>
+          Wirebrain <span>by Onchain Bureau</span>
+        </a>
+        <span class="tag">Video chapters / Demo</span>
+      </header>
+      <h1>Turn timecodes into <em>chapters.</em></h1>
+      <p class="lead">
+        Paste one timestamp and title per line. Build a clean YouTube description from rough edit
+        notes, even when your markers arrive out of order.
+      </p>
+      <noscript>Turn on JavaScript to format chapters.</noscript>
+      <div class="controls">
+        <label
+          ><input id="intro" type="checkbox" checked />Add “Introduction” if zero is missing</label
+        ><button class="action" id="sample">Restore example</button>
+      </div>
+      <div class="grid">
+        <article>
+          <div class="row">
+            <label for="notes"><strong>Edit notes</strong></label
+            ><span class="tag">M:SS or H:MM:SS</span>
+          </div>
+          <textarea id="notes" rows="7" maxlength="16000" autocomplete="off"></textarea>
+          <p>Use a space or dash after the timecode.</p>
+        </article>
+        <article>
+          <div class="row">
+            <label for="textOut"><strong>Chapter list</strong></label
+            ><button class="action" id="copy">Copy chapters</button>
+          </div>
+          <textarea id="textOut" rows="7" readonly></textarea>
+          <p id="last"></p>
+        </article>
+      </div>
+      <p class="result" id="result" role="status"></p>
+      <p class="note">
+        The sample follows a fictional printmaking lesson. This formatter checks your text only.
+        Review the markers against your video before using them. No video or account access is
+        needed.
+      </p>
+    </main>
+    <footer>
+      <p>
+        Want the rest of the code?
+        <a href="mailto:info@onchainbureau.com?subject=GitHub%20%2F%20youtube-chapter-generator"
+          >Email Onchain Bureau</a
+        >
+        or ask about joining <a href="https://t.me/web3bdhub">Web3 BD Hub</a> by referral.
+      </p>
+      <a href="https://wirebrain.onchainbureau.com/campaigns.html">Explore campaign playbooks ↗</a>
+    </footer>
+    <script>
+      const get = (id) => document.getElementById(id);
+      const example =
+        "2:35 - Pull the first print\n0:24   Mixing the ink\n[1:12] Prepare the screen\n04:10 — Cleanup";
+      function render() {
+        const out = get("textOut");
+        try {
+          const rows = makeChapters(get("notes").value, get("intro").checked);
+          out.value = rows.join("\n");
+          get("last").textContent = rows.length
+            ? "Last marker at " + rows.at(-1).split(" ")[0]
+            : "";
+          get("result").textContent = rows.length
+            ? rows.length +
+              (rows.length === 1 ? " chapter" : " chapters") +
+              " in time order. " +
+              (rows[0].startsWith("00:00 ")
+                ? "The list starts at zero."
+                : "The first marker starts after zero.")
+            : "Add a timestamp and title to begin.";
+        } catch (error) {
+          out.value = "";
+          get("last").textContent = "Resolve the issue to copy the list.";
+          get("result").textContent = error.message;
+        }
+        get("copy").disabled = !out.value;
+      }
+      get("notes").oninput = get("intro").onchange = render;
+      get("sample").onclick = () => {
+        get("notes").value = example;
+        get("intro").checked = true;
+        render();
+      };
+      get("copy").onclick = async () => {
+        const field = get("textOut");
+        field.select();
+        try {
+          await navigator.clipboard.writeText(field.value);
+          get("result").textContent = "Copied to your clipboard.";
+        } catch {
+          get("result").textContent = "Text selected. Use your device’s Copy command.";
+        }
+      };
+      get("notes").value = example;
+      render();
+    </script>
+  </body>
+</html>
